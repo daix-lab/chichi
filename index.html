@@ -36,7 +36,12 @@
   .note{ color:var(--sub); font-size:16px; line-height:1.7; }
   .note + .note{ margin-top:2px; }
   .big{ font-size:42px; font-weight:700; letter-spacing:.5px; line-height:1.25; }
-  .big small{ display:block; font-size:18px; font-weight:400; color:var(--sub); letter-spacing:0; }
+  .big small{ font-size:19px; font-weight:400; color:var(--sub); letter-spacing:0; }
+  .pl{ font-size:19px; color:var(--sub); }
+  .bigRow{ display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  .hd{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 12px; }
+  .hd h2{ margin:0; }
+  .hd .dt{ font-size:17px; color:var(--sub); font-weight:700; white-space:nowrap; }
 
   /* 表 */
   table{ width:100%; border-collapse:collapse; font-size:19px; }
@@ -65,6 +70,12 @@
   .seg button:first-child{ border-radius:12px 0 0 12px; }
   .seg button:last-child{ border-radius:0 12px 12px 0; }
   .seg button.on{ background:var(--accent); color:#fff; }
+  .seg button{ font-size:16px; }
+  button:disabled{ opacity:.4; }
+  .pager{ display:flex; gap:10px; margin:0 0 10px; }
+  .pager .btn{ flex:1; }
+  .mon{ font-size:20px; white-space:nowrap; }
+  .btn.sm{ white-space:nowrap; }
   input[type=text],input[type=date],input[type=number],input[inputmode],select{
     font:inherit; font-size:20px; padding:10px 12px; min-height:50px;
     border:2px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); min-width:0;
@@ -186,6 +197,7 @@
     <div class="seg">
       <button data-rm="bulk" class="on">まとめて入力</button>
       <button data-rm="one">1日分</button>
+      <button data-rm="hist">過去の記録</button>
     </div>
 
     <div id="m-bulk">
@@ -216,6 +228,8 @@
       </div>
       <button class="btn main full" id="bSave">まとめて保存</button>
     </div>
+
+    <div id="m-hist" style="display:none"><div id="hBody"></div></div>
 
     <div id="m-one" style="display:none">
       <div class="card">
@@ -415,17 +429,20 @@ function showView(v){
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick = ()=>showView(b.dataset.v));
 
 // ───── ホーム ─────
-function recentBp(){ // 記録のいちばん新しい日までの14日
-  if (!S.bp.length) return { from:'', to:'', list:[] };
-  const to = S.bp[S.bp.length-1].date, from = addDays(to, -13);
-  return { from, to, list: S.bp.filter(r=>r.date >= from && r.date <= to) };
+let flowOff = 0;   // ホームの「何回ぶん前の2週間を見ているか」（0＝いちばん新しい2週間）
+function recentBp(off){ // 記録のいちばん新しい日から、14日ずつ前へ
+  off = off || 0;
+  if (!S.bp.length) return { from:'', to:'', list:[], off:0, hasOlder:false };
+  const to = addDays(S.bp[S.bp.length-1].date, -14 * off), from = addDays(to, -13);
+  return { from, to, off, list: S.bp.filter(r=>r.date >= from && r.date <= to), hasOlder: S.bp[0].date < from };
 }
 function avg(list, k){
   const v = list.map(r=>r[k]).filter(x=>x !== null && x !== '');
   return v.length ? Math.round(v.reduce((a,b)=>a+b,0) / v.length) : '–';
 }
 function chartSvg(rf){
-  const W = 340, H = 190, L = 34, R = 8, T = 10, B = 28;
+  const W = 340, H = 190, L = 34, R = 26, T = 10, B = 28;
+  const COL = { sys:'#c2410c', dia:'#1d4ed8' };   // 上＝橙（丸）／下＝青（四角）。色の違いに加えて形でも見分けられる
   const pts = rf.list;
   if (pts.length < 1) return '';
   let lo = Math.min.apply(null, pts.map(r=>r.dia)), hi = Math.max.apply(null, pts.map(r=>r.sys));
@@ -438,21 +455,32 @@ function chartSvg(rf){
     grid += '<line x1="' + L + '" x2="' + (W-R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e3e8ee"/>'
           + '<text x="' + (L-5) + '" y="' + (y(v)+4) + '" text-anchor="end">' + v + '</text>';
   }
-  const line = (k, col) => {
+  const line = (k, square) => {
+    const col = COL[k];
     let d = '', prev = null;
     pts.forEach(r=>{
       const cmd = (prev !== null && dnum(r.date) - prev === 1) ? 'L' : 'M';
       d += cmd + x(r.date).toFixed(1) + ',' + y(r[k]).toFixed(1) + ' ';
       prev = dnum(r.date);
     });
-    const dots = pts.map(r=>'<circle cx="' + x(r.date).toFixed(1) + '" cy="' + y(r[k]).toFixed(1) + '" r="3.5" fill="' + col + '"/>').join('');
-    return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.5"/>' + dots;
+    const dots = pts.map(r=>{
+      const cx = x(r.date).toFixed(1), cy = y(r[k]).toFixed(1);
+      return square
+        ? '<rect x="' + (cx - 3.5) + '" y="' + (cy - 3.5) + '" width="7" height="7" fill="' + col + '"/>'
+        : '<circle cx="' + cx + '" cy="' + cy + '" r="4" fill="' + col + '"/>';
+    }).join('');
+    const lastR = pts[pts.length-1];
+    const tag = '<text x="' + (x(lastR.date) + 9).toFixed(1) + '" y="' + (y(lastR[k]) + 5).toFixed(1) + '" style="fill:' + col + ';font-size:16px;font-weight:700">' + (k === 'sys' ? '上' : '下') + '</text>';
+    return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.5"' + (square ? ' stroke-dasharray="7 3"' : '') + '/>' + dots + tag;
   };
+  const legend = '<div class="note" style="margin-top:4px">'
+    + '<span style="color:' + COL.sys + '">●</span> 上（橙・実線）　'
+    + '<span style="color:' + COL.dia + '">■</span> 下（青・点線）</div>';
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="最近2週間の血圧">'
-    + grid + line('sys', '#2f5f8a') + line('dia', '#3f9a8a')
+    + grid + line('sys', false) + line('dia', true)
     + '<text x="' + L + '" y="' + (H-7) + '">' + md(rf.from) + '</text>'
     + '<text x="' + (W-R) + '" y="' + (H-7) + '" text-anchor="end">' + md(rf.to) + '</text></svg>'
-    + '<div class="note" style="margin-top:4px"><span style="color:#2f5f8a">●</span> 上　<span style="color:#3f9a8a">●</span> 下</div>';
+    + legend;
 }
 function bpTable(list){
   if (!list.length) return '<div class="note">記録がまだありません。</div>';
@@ -483,15 +511,21 @@ function renderHome(){
   document.title = title;
 
   const last = S.bp[S.bp.length-1];
-  $('hLatest').innerHTML = '<h2>最新の血圧</h2>' + (last
-    ? `<div class="big">${last.sys} / ${last.dia}<small>脈 ${pulseText(last.pulse)}</small></div>
-       <div class="note" style="margin-top:6px">${esc(mdw(last.date))}${last.time ? ' ' + esc(last.time) : ''}</div>
-       ${last.memo ? '<div class="note">' + esc(last.memo) + '</div>' : ''}`
-    : '<div class="note">まだ記録がありません。<br>「記録」タブから入れてください。</div>');
+  $('hLatest').innerHTML = last
+    ? `<div class="hd"><h2>最新の血圧</h2><span class="dt">${esc(mdw(last.date))}${last.time ? ' ' + esc(last.time) : ''}</span></div>
+       <div class="bigRow"><span class="big">${last.sys} / ${last.dia}</span><span class="pl">脈拍 ${pulseText(last.pulse)}</span></div>
+       ${last.memo ? '<div class="note" style="margin-top:6px">' + esc(last.memo) + '</div>' : ''}`
+    : '<h2>最新の血圧</h2><div class="note">まだ記録がありません。<br>「記録」タブから入れてください。</div>';
 
-  const rf = recentBp();
-  $('hFlow').innerHTML = '<h2>最近2週間の流れ' + (rf.to ? '<br><span class="note">' + esc(md(rf.from)) + '〜' + esc(md(rf.to)) + '</span>' : '') + '</h2>'
-    + chartSvg(rf) + '<div style="margin-top:10px">' + bpTable(rf.list) + '</div>';
+  const rf = recentBp(flowOff);
+  const pager = S.bp.length ? `
+    <div class="pager">
+      <button class="btn sm" id="fOld"${rf.hasOlder ? '' : ' disabled'}>◀ 前の2週間</button>
+      <button class="btn sm" id="fNew"${flowOff > 0 ? '' : ' disabled'}>次の2週間 ▶</button>
+    </div>${flowOff > 1 ? '<div class="pager"><button class="btn sm" id="fNow">いちばん新しい2週間にもどる</button></div>' : ''}` : '';
+  $('hFlow').innerHTML = '<h2>' + (flowOff ? '2週間の流れ' : '最近2週間の流れ') + (rf.to ? '<br><span class="note">' + esc(md(rf.from)) + '〜' + esc(md(rf.to)) + '</span>' : '') + '</h2>'
+    + pager
+    + (rf.list.length ? chartSvg(rf) + '<div style="margin-top:10px">' + bpTable(rf.list) + '</div>' : '<div class="note">この期間は記録がありません。</div>');
 
   const warn = S.stock.filter(i=>i.level === 'red' || i.level === 'yellow').sort((a,b)=>a.daysLeft - b.daysLeft);
   $('hWarn').innerHTML = '<h2>薬の残りに注意</h2>' + (warn.length
@@ -509,6 +543,15 @@ function planLine(p){
       ${p.hospital ? '<div class="note">' + esc(p.hospital) + '</div>' : ''}
     </div>`;
 }
+
+$('hFlow').addEventListener('click', e=>{
+  const id = e.target.id;
+  if (id === 'fOld') flowOff++;
+  else if (id === 'fNew' && flowOff > 0) flowOff--;
+  else if (id === 'fNow') flowOff = 0;
+  else return;
+  renderHome();
+});
 
 // ───── 記録：まとめて入力 ─────
 let bN = 21;
@@ -607,6 +650,37 @@ $('bSave').onclick = async ()=>{
   $('bSave').disabled = false;
 };
 
+// ───── 記録：過去の記録（月ごと）─────
+let hMonth = '';   // 'yyyy/mm'
+function shiftMonth(ym, d){
+  const n = (+ym.slice(0,4)) * 12 + (+ym.slice(5,7)) - 1 + d;
+  return Math.floor(n / 12) + '/' + pad(n % 12 + 1);
+}
+function renderHist(){
+  const box = $('hBody');
+  if (!S.bp.length){ box.innerHTML = '<div class="card note">記録がまだありません。</div>'; return; }
+  const first = S.bp[0].date.slice(0,7), last = S.bp[S.bp.length-1].date.slice(0,7);
+  if (!hMonth || hMonth > last) hMonth = last;
+  if (hMonth < first) hMonth = first;
+  const list = S.bp.filter(r=>r.date.slice(0,7) === hMonth);
+  box.innerHTML = `
+    <div class="card">
+      <div class="row split" style="flex-wrap:nowrap">
+        <button class="btn sm" id="hPrev"${hMonth > first ? '' : ' disabled'}>◀ 前月</button>
+        <b class="mon">${hMonth.slice(0,4)}年${+hMonth.slice(5,7)}月</b>
+        <button class="btn sm" id="hNext"${hMonth < last ? '' : ' disabled'}>次月 ▶</button>
+      </div>
+      <div class="note" style="margin-top:10px">${list.length}日分${list.length ? '　平均 ' + avg(list,'sys') + ' / ' + avg(list,'dia') + '　脈拍 ' + avg(list,'pulse') : ''}</div>
+    </div>
+    <div class="card">${list.length ? bpTable(list) : '<div class="note">この月は記録がありません。</div>'}</div>`;
+}
+$('hBody').addEventListener('click', e=>{
+  if (e.target.id === 'hPrev') hMonth = shiftMonth(hMonth, -1);
+  else if (e.target.id === 'hNext') hMonth = shiftMonth(hMonth, 1);
+  else return;
+  renderHist(); window.scrollTo(0,0);
+});
+
 // ───── 記録：1日分 ─────
 (function(){
   $('oH').innerHTML = '<option value="">--</option>' + Array.from({length:24}, (_,i)=>'<option value="' + i + '">' + i + '</option>').join('');
@@ -651,6 +725,8 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick = ()=>{
   document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on', x === b));
   $('m-bulk').style.display = b.dataset.rm === 'bulk' ? '' : 'none';
   $('m-one').style.display = b.dataset.rm === 'one' ? '' : 'none';
+  $('m-hist').style.display = b.dataset.rm === 'hist' ? '' : 'none';
+  if (b.dataset.rm === 'hist') renderHist();
 });
 
 // ───── お薬 ─────
@@ -875,7 +951,7 @@ $('pBody').addEventListener('click', async e=>{
 });
 
 // ───── まとめ ─────
-function renderAll(){ renderHome(); renderBulk(); renderStock(); renderPocket(); }
+function renderAll(){ renderHome(); renderBulk(); renderHist(); renderStock(); renderPocket(); }
 function initDefaults(){
   const last = S.bp[S.bp.length-1];
   $('bStart').value = toIso(last ? addDays(last.date, 1) : addDays(localToday(), -20));
@@ -903,7 +979,7 @@ if (MOCK_ON){
   const today = localToday();
   const mk = (back, s, d, p) => ({ date: addDays(today, -back), sys: s, dia: d, pulse: p, time: '', memo: '' });
   const db = {
-    bp: [mk(15,128,78,66), mk(14,131,80,70), mk(13,126,76,64), mk(11,134,82,72), mk(10,129,79,68), mk(9,127,77,65), mk(7,133,81,71), mk(5,130,80,69), mk(4,125,75,63), mk(3,132,80,70)],
+    bp: [mk(70,140,88,74), mk(66,137,85,72), mk(44,135,83,71), mk(40,131,81,69), mk(35,129,79,68), mk(28,133,82,70), mk(15,128,78,66), mk(14,131,80,70), mk(13,126,76,64), mk(11,134,82,72), mk(10,129,79,68), mk(9,127,77,65), mk(7,133,81,71), mk(5,130,80,69), mk(4,125,75,63), mk(3,132,80,70)],
     stock: [
       { name:'薬A', hospital:'病院A', unit:'錠', perDay:2, now:5, daysLeft:2, outDate:addDays(today,2), counted:addDays(today,-9), level:'red', note:'' },
       { name:'薬B', hospital:'病院A', unit:'g', perDay:3, now:30, daysLeft:10, outDate:addDays(today,10), counted:addDays(today,-3), level:'ok', note:'' },
