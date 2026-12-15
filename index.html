@@ -223,11 +223,11 @@
         <div class="note" style="margin-top:12px"><b id="bRange"></b></div>
         <div class="note">
           空欄の日は保存しません。<br>
-          数字は「上」「下」「脈」の順に入れます。
+          数字は「上」「下」「脈拍」の順に入れます。
         </div>
       </div>
       <div class="card">
-        <div class="bHead"><span></span><span>上</span><span>下</span><span>脈</span></div>
+        <div class="bHead"><span></span><span>上</span><span>下</span><span>脈拍</span></div>
         <div id="bRows"></div>
       </div>
       <button class="btn main full" id="bSave">まとめて保存</button>
@@ -244,7 +244,7 @@
         <div class="row" style="margin-top:6px; align-items:flex-start; flex-wrap:nowrap">
           <div style="flex:1"><label class="f">上</label><input id="oSys" inputmode="numeric" pattern="[0-9]*" style="width:100%" enterkeyhint="next"></div>
           <div style="flex:1"><label class="f">下</label><input id="oDia" inputmode="numeric" pattern="[0-9]*" style="width:100%" enterkeyhint="next"></div>
-          <div style="flex:1"><label class="f">脈</label><input id="oPul" inputmode="numeric" pattern="[0-9]*" style="width:100%" enterkeyhint="done"></div>
+          <div style="flex:1"><label class="f">脈拍</label><input id="oPul" inputmode="numeric" pattern="[0-9]*" style="width:100%" enterkeyhint="done"></div>
         </div>
 
         <label class="f">測った時刻（なくてよい）</label>
@@ -580,7 +580,7 @@ function collectDraft(){
     if (v.sys || v.dia || v.pulse) bDraft[d] = v; else delete bDraft[d];
   });
 }
-const B_LABEL = { sys:' 上', dia:' 下', pulse:' 脈' };
+const B_LABEL = { sys:' 上', dia:' 下', pulse:' 脈拍' };
 function renderBulk(){
   $('bN').textContent = bN;
   const ds = bDates(), by = bpByDate();
@@ -625,7 +625,7 @@ function checkRow(v){ // 返り値：エラー文 / null
   if (s === null || d === null) return '上と下の両方を入れてください';
   if (s < 50 || s > 300) return '上の数字を確かめてください';
   if (d < 20 || d > 200) return '下の数字を確かめてください';
-  if (p !== null && (p < 20 || p > 250)) return '脈の数字を確かめてください';
+  if (p !== null && (p < 20 || p > 250)) return '脈拍の数字を確かめてください';
   return null;
 }
 $('bSave').onclick = async ()=>{
