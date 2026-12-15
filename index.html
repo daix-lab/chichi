@@ -39,8 +39,9 @@
   .big small{ font-size:19px; font-weight:400; color:var(--sub); letter-spacing:0; }
   .pl{ font-size:19px; color:var(--sub); }
   .bigLbl{ font-size:16px; color:var(--sub); font-weight:700; }
-  .subRow{ display:flex; gap:26px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line,#e2e6ee); font-size:24px; font-weight:700; }
-  .subRow small{ font-size:16px; font-weight:400; color:var(--sub); }
+  .bigRow2{ display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .subCol{ display:flex; flex-direction:column; gap:2px; font-size:22px; font-weight:700; line-height:1.3; }
+  .subCol small{ font-size:16px; font-weight:400; color:var(--sub); margin-right:4px; }
   .bigRow{ display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
   .hd{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 12px; }
   .hd h2{ margin:0; }
@@ -499,7 +500,7 @@ function bpTable(list){
       </tr>`).join('');
   return `
     <table>
-      <tr><th>日</th><th>上</th><th>下</th><th>脈</th><th>脈圧</th></tr>${rows}
+      <tr><th>日</th><th>上</th><th>下</th><th>脈拍</th><th>脈圧</th></tr>${rows}
       <tr class="avg"><td>平均</td><td>${avg(list,'sys')}</td><td>${avg(list,'dia')}</td><td>${avg(list,'pulse')}</td><td>${avgPP(list)}</td></tr>
     </table>`;
 }
@@ -520,8 +521,8 @@ function renderHome(){
   $('hLatest').innerHTML = last
     ? `<div class="hd"><h2>最新の血圧</h2><span class="dt">${esc(mdw(last.date))}${last.time ? ' ' + esc(last.time) : ''}</span></div>
        <div class="bigLbl">上 / 下</div>
-       <div class="big">${last.sys} / ${last.dia}</div>
-       <div class="subRow"><span><small>脈拍</small> ${pulseText(last.pulse)}</span><span><small>脈圧</small> ${pulseText(ppOf(last))}</span></div>
+       <div class="bigRow2"><div class="big">${last.sys} / ${last.dia}</div>
+       <div class="subCol"><span><small>脈拍</small> ${pulseText(last.pulse)}</span><span><small>脈圧</small> ${pulseText(ppOf(last))}</span></div></div>
        ${last.memo ? '<div class="note" style="margin-top:6px">' + esc(last.memo) + '</div>' : ''}`
     : '<h2>最新の血圧</h2><div class="note">まだ記録がありません。<br>「記録」タブから入れてください。</div>';
 
