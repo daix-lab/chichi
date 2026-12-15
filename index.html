@@ -78,7 +78,7 @@
   .toast{ position:fixed; left:12px; right:12px; bottom:92px; background:#1f2a37; color:#fff; border-radius:12px; padding:12px 14px; z-index:30; display:none; font-size:15px; }
   .toast.on{ display:flex; gap:10px; align-items:center; justify-content:space-between; }
   .toast button{ background:none; border:1px solid #fff; color:#fff; border-radius:8px; padding:4px 10px; }
-  .err{ background:#fdeceb; color:var(--red); border:1px solid #f1b8b4; border-radius:10px; padding:10px 12px; margin:8px 0; display:none; font-size:15px; }
+  .err{ white-space:pre-line; word-break:break-all; background:#fdeceb; color:var(--red); border:1px solid #f1b8b4; border-radius:10px; padding:10px 12px; margin:8px 0; display:none; font-size:15px; }
   .upd{ color:var(--sub); font-size:13px; padding:0 4px; }
   svg text{ font-size:11px; fill:#5b6776; }
 </style>
@@ -185,6 +185,7 @@ if ('serviceWorker' in navigator && !MOCK_ON) navigator.serviceWorker.register('
 function call(fn, ...args){
   if (MOCK_ON) return window.MOCK[fn](...args);
   return fetch(API, { method:'POST', body: JSON.stringify({ fn, key: KEY, args }) })
+    .catch(e=>{ throw new Error('つながりません（' + (e.message||e) + '）\n覚えているつなぎ先：' + API.slice(0,38) + '…' + API.slice(-14) + '\n合言葉の長さ：' + KEY.length + '／ネット：' + (navigator.onLine ? 'つながっている' : '切れている')); })
     .then(r=>r.json()).then(j=>{ if (!j.ok) throw new Error(j.error); return j.data; });
 }
 
